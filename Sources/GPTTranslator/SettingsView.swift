@@ -283,8 +283,16 @@ struct SettingsView: View {
                             get: { viewModel.isFloatingSourceEnabled(source) },
                             set: { viewModel.setFloatingSource(source, enabled: $0) }
                         ))
+                        if viewModel.isFloatingSourceEnabled(source), source.provider.supportsModelSelection {
+                            TextField("划词模型", text: Binding(
+                                get: { viewModel.floatingModel(for: source) },
+                                set: { viewModel.setFloatingModel($0, for: source) }
+                            ))
+                            .textFieldStyle(.roundedBorder)
+                            .help("此模型只用于划词和截图翻译")
+                        }
                     }
-                    Text("至少保留一个来源。划词和截图翻译会并行请求已勾选的来源；云服务需要先切换到对应服务并保存凭据。")
+                    Text("划词和截图翻译使用这里单独设置的来源和模型，至少保留一个来源。云服务需要先保存凭据。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

@@ -89,7 +89,7 @@ private struct MenuBarTranslationIcon: View {
                     .scaledToFit()
             }
         }
-        .frame(width: 20, height: 17)
+        .frame(width: 24, height: 20)
         .id(selectionEnabled)
         .accessibilityLabel(selectionEnabled ? "\(AppIdentity.name)，划词翻译已开启" : "\(AppIdentity.name)，划词翻译已关闭")
     }
@@ -98,7 +98,7 @@ private struct MenuBarTranslationIcon: View {
         guard let iconURL = Bundle.main.url(forResource: "MenuBarIcon", withExtension: "png"),
               let source = NSImage(contentsOf: iconURL) else { return nil }
 
-        let size = NSSize(width: 20, height: 17)
+        let size = NSSize(width: 24, height: 20)
         let image = NSImage(size: size)
         image.lockFocus()
         source.draw(
@@ -111,9 +111,9 @@ private struct MenuBarTranslationIcon: View {
         )
         if !enabled {
             let slash = NSBezierPath()
-            slash.move(to: NSPoint(x: 3.2, y: 2.2))
-            slash.line(to: NSPoint(x: 16.8, y: 14.8))
-            slash.lineWidth = 1.35
+            slash.move(to: NSPoint(x: 3.8, y: 2.6))
+            slash.line(to: NSPoint(x: 20.2, y: 17.4))
+            slash.lineWidth = 1.5
             NSColor.black.withAlphaComponent(0.88).setStroke()
             slash.stroke()
         }

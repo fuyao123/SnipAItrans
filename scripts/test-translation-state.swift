@@ -49,6 +49,14 @@ struct TranslationStateChecks {
         model.apiKey = "mock-key"
         require(model.provider == .customAPI, "Test provider was not isolated")
         require(model.enabledFloatingSources.map(\.id) == ["custom.\(source.id.uuidString)"], "Test source was not isolated")
+        let floatingSource = model.enabledFloatingSources[0]
+        model.setFloatingModel("floating-model", for: floatingSource)
+        model.selectModel("main-model")
+        require(model.floatingModel(for: floatingSource) == "floating-model", "Main model changed floating model")
+        model.translateForFloatingWindow("independent model check")
+        try await waitUntil({ model.comparisonResults.first?.translatedText == "translated:independent model check" }, "Independent floating translation missing")
+        let restored = TranslationViewModel(directService: DirectProviderService(session: session), apiModelCatalog: APIModelCatalog(session: session))
+        require(restored.floatingModel(for: floatingSource) == "floating-model", "Floating model was not persisted")
 
         model.sourceText = "main original"
         model.translatedText = "main translation"

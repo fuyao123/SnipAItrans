@@ -6,6 +6,8 @@ import SystemConfiguration
 /// system Ollama is also usable, but is never stopped or uninstalled here.
 @MainActor
 final class OllamaService: ObservableObject {
+    // Keep the model loaded for five minutes after each translation.
+    static let modelKeepAlive = "5m"
     static let recommendedModels = ["qwen2.5:7b", "qwen2.5:3b", "qwen2.5:1.5b"]
     private static let downloadURL = URL(string: "https://ollama.com/download/Ollama-darwin.zip")!
     private static let externalURL = URL(string: "http://127.0.0.1:11434")!
@@ -145,7 +147,7 @@ final class OllamaService: ObservableObject {
         request.timeoutInterval = 180
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model": model, "stream": false, "keep_alive": "5m",
+            "model": model, "stream": false, "keep_alive": Self.modelKeepAlive,
             "messages": [["role": "user", "content": prompt]]
         ])
         let (data, response) = try await session.data(for: request)
@@ -173,7 +175,7 @@ final class OllamaService: ObservableObject {
         request.timeoutInterval = 180
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model": model, "stream": true, "keep_alive": "5m",
+            "model": model, "stream": true, "keep_alive": Self.modelKeepAlive,
             "messages": [["role": "user", "content": prompt]]
         ])
         let (bytes, response) = try await session.bytes(for: request)
@@ -228,7 +230,7 @@ final class OllamaService: ObservableObject {
         request.timeoutInterval = 180
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model": model, "stream": false, "keep_alive": "5m", "format": schema,
+            "model": model, "stream": false, "keep_alive": Self.modelKeepAlive, "format": schema,
             "options": ["temperature": 0], "messages": [["role": "user", "content": prompt]]
         ])
         let (data, response) = try await session.data(for: request)
@@ -290,7 +292,7 @@ final class OllamaService: ObservableObject {
         environment["OLLAMA_HOST"] = "127.0.0.1:11553"
         environment["OLLAMA_MODELS"] = modelsDirectory.path
         environment["OLLAMA_NO_CLOUD"] = "1"
-        environment["OLLAMA_KEEP_ALIVE"] = "5m"
+        environment["OLLAMA_KEEP_ALIVE"] = Self.modelKeepAlive
         if environment["HTTPS_PROXY"] == nil, environment["https_proxy"] == nil,
            let proxies = SCDynamicStoreCopyProxies(nil) as? [String: Any],
            (proxies[kSCPropNetProxiesHTTPSEnable as String] as? NSNumber)?.boolValue == true,

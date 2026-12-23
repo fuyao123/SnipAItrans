@@ -152,6 +152,8 @@ final class TranslationViewModel: ObservableObject {
     @Published var resultFontSize: CGFloat
     @Published var floatingSourceIDs: Set<String>
     @Published private(set) var floatingSourceOrder: [String]
+    @Published private(set) var floatingModels: [String: String] = [:]
+    @Published var floatingReasoningEffort: ReasoningEffort
     @Published private(set) var floatingSourceText = ""
     @Published private(set) var floatingErrorMessage: String?
     @Published private(set) var comparisonResults: [ComparisonTranslationResult] = []
@@ -274,8 +276,11 @@ final class TranslationViewModel: ObservableObject {
         self.modelName = initialAPIModel?.model ?? (storedProvider == .customAPI
             ? initialCustom.model
             : (obsoleteModels.contains(storedModel) ? storedProvider.defaultModel : storedModel))
-        self.reasoningEffort = UserDefaults.standard.string(forKey: "reasoningEffort")
+        let initialReasoning = UserDefaults.standard.string(forKey: "reasoningEffort")
             .flatMap(ReasoningEffort.init(rawValue:)) ?? .medium
+        self.reasoningEffort = initialReasoning
+        self.floatingReasoningEffort = UserDefaults.standard.string(forKey: "floatingReasoningEffort")
+            .flatMap(ReasoningEffort.init(rawValue:)) ?? initialReasoning
         if storedProvider == .customAPI {
             self.apiKey = keychain.readAPIKey(account: initialCustom.keychainAccount)
                 ?? keychain.readAPIKey(for: .customAPI)
@@ -298,6 +303,24 @@ final class TranslationViewModel: ObservableObject {
         self.floatingSourceIDs = migratedIDs
         let normalizedOrder = Self.normalizedSourceOrder(savedOrder, allIDs: allIDs)
         self.floatingSourceOrder = normalizedOrder
+        UserDefaults.standard.set(self.floatingReasoningEffort.rawValue, forKey: "floatingReasoningEffort")
+        if let savedModels = UserDefaults.standard.dictionary(forKey: "floatingModels") as? [String: String] {
+            self.floatingModels = savedModels
+        } else {
+            var models: [String: String] = [:]
+            for id in allIDs {
+                if let explicit = initialAPIModels.first(where: { $0.sourceID == id }) {
+                    models[id] = explicit.model
+                } else if let custom = initialCustomSources.first(where: { Self.customSourceID($0.id) == id }) {
+                    models[id] = custom.model
+                } else if let sourceProvider = ModelProvider(rawValue: id) {
+                    models[id] = sourceProvider == storedProvider && initialAPIModel == nil
+                        ? self.modelName : Self.savedModel(for: sourceProvider)
+                }
+            }
+            self.floatingModels = models
+            UserDefaults.standard.set(models, forKey: "floatingModels")
+        }
         if previousProvider == "googleWeb" {
             UserDefaults.standard.set(storedProvider.rawValue, forKey: "provider")
             UserDefaults.standard.set(initialCustom.id.uuidString, forKey: "selectedCustomAPIID")
@@ -644,6 +667,15 @@ final class TranslationViewModel: ObservableObject {
     var enabledFloatingSources: [TranslationSource] {
         let byID = Dictionary(uniqueKeysWithValues: allTranslationSources.map { ($0.id, $0) })
         return floatingSourceOrder.compactMap { floatingSourceIDs.contains($0) ? byID[$0] : nil }
+    }
+
+    func floatingModel(for source: TranslationSource) -> String {
+        floatingModels[source.id] ?? source.modelOverride ?? source.provider.defaultModel
+    }
+
+    func setFloatingModel(_ model: String, for source: TranslationSource) {
+        floatingModels[source.id] = model
+        UserDefaults.standard.set(floatingModels, forKey: "floatingModels")
     }
 
     /// Available for the PDF reader independently of floating-window choices.
@@ -1056,10 +1088,8 @@ final class TranslationViewModel: ObservableObject {
         for translationSource in selected {
             let selectedProvider = translationSource.provider
             let customConfig = translationSource.customAPIID.flatMap { id in customAPISources.first { $0.id == id } }
-            let model = translationSource.modelOverride ?? customConfig?.model ?? (selectedProvider == provider
-                ? modelName
-                : (UserDefaults.standard.string(forKey: Self.modelKey(for: selectedProvider)) ?? selectedProvider.defaultModel))
-            let reasoning = reasoningEffort
+            let model = floatingModel(for: translationSource).trimmingCharacters(in: .whitespacesAndNewlines)
+            let reasoning = floatingReasoningEffort
             let key = apiKey(for: translationSource)
             let cacheKey = makeCacheKey(
                 text: text,
@@ -1238,6 +1268,10 @@ final class TranslationViewModel: ObservableObject {
 
     func setFloatingSource(_ source: TranslationSource, enabled: Bool) {
         if enabled {
+            if floatingModels[source.id] == nil {
+                let customModel = source.customAPIID.flatMap { id in customAPISources.first { $0.id == id }?.model }
+                setFloatingModel(source.modelOverride ?? customModel ?? Self.savedModel(for: source.provider), for: source)
+            }
             floatingSourceIDs.insert(source.id)
         } else if floatingSourceIDs.count > 1 {
             floatingSourceIDs.remove(source.id)
@@ -1322,6 +1356,7 @@ final class TranslationViewModel: ObservableObject {
         UserDefaults.standard.set(provider.rawValue, forKey: "provider")
         UserDefaults.standard.set(selectedAPIModelSourceID?.uuidString, forKey: "selectedAPIModelSourceID")
         UserDefaults.standard.set(reasoningEffort.rawValue, forKey: "reasoningEffort")
+        UserDefaults.standard.set(floatingReasoningEffort.rawValue, forKey: "floatingReasoningEffort")
         UserDefaults.standard.set(Array(floatingSourceIDs).sorted(), forKey: "floatingSourceIDs")
         UserDefaults.standard.set(floatingSourceOrder, forKey: "floatingSourceOrder")
         UserDefaults.standard.set(translateChineseContent, forKey: "translateChineseContent")
